@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Price Tracker</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 900px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+    }
+    #search {
+      width: 100%;
+      padding: 0.6rem;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+    #product-list {
+      list-style: none;
+      padding: 0;
+      margin: 1rem 0;
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+    }
+    #product-list li {
+      padding: 0.5rem 0.8rem;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid #eee;
+    }
+    #product-list li:hover { background: #f3f6ff; }
+    #product-list li.active { background: #dce6ff; }
+    #chart-title { margin-top: 2rem; }
+    #message { color: #666; }
+  </style>
+</head>
+<body>
+  <h1>Price Tracker</h1>
+
+  <input id="search" type="search" placeholder="Search books by name...">
+  <ul id="product-list"></ul>
+
+  <h2 id="chart-title">Select a product to see its price history</h2>
+  <p id="message"></p>
+  <canvas id="price-chart"></canvas>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>
