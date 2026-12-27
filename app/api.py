@@ -1,5 +1,7 @@
+from datetime import datetime, timedelta
 from pathlib import Path
 
+import joblib
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -7,6 +9,29 @@ from fastapi.staticfiles import StaticFiles
 from app.database import get_connection
 
 app = FastAPI(title="Price Tracker API")
+MODEL_PATH = Path("data/model.pkl")
+FORECAST_DAYS = 7
+
+
+def predict_prices(product_id: int, last_scraped_at: str) -> list[dict]:
+    """Predict prices for the days after the last record."""
+    if not MODEL_PATH.exists():
+        return []
+
+    entry = joblib.load(MODEL_PATH).get(product_id)
+    if entry is None:
+        return []
+
+    first = datetime.fromisoformat(entry["first_date"])
+    last = datetime.fromisoformat(last_scraped_at)
+    dates = [last + timedelta(days=i) for i in range(1, FORECAST_DAYS + 1)]
+    days = [[(d - first).days] for d in dates]
+    prices = entry["model"].predict(days)
+
+    return [
+        {"date": d.isoformat(), "price": round(float(p), 2)}
+        for d, p in zip(dates, prices)
+    ]
 
 
 @app.get("/products")
@@ -52,6 +77,7 @@ def get_price_history(product_id: int) -> dict:
         "id": product[0],
         "name": product[1],
         "history": [{"price": r[0], "scraped_at": r[1]} for r in rows],
+        "predictions": predict_prices(product_id, rows[-1][1]) if rows else [],
     }
 
 

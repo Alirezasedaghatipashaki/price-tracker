@@ -58,26 +58,40 @@ async function selectProduct(productId, listItem) {
 
 function drawChart(data) {
   chartTitle.textContent = data.name;
-  message.textContent = `${data.history.length} price records`;
+  message.textContent =
+    `${data.history.length} price records, ${data.predictions.length} predicted days`;
 
-  const labels = data.history.map(
-    (h) => new Date(h.scraped_at).toLocaleString()
-  );
-  const prices = data.history.map((h) => h.price);
+  const formatDate = (iso) => new Date(iso).toLocaleDateString();
+  const labels = [
+    ...data.history.map((h) => formatDate(h.scraped_at)),
+    ...data.predictions.map((p) => formatDate(p.date)),
+  ];
+
+  const datasets = [{
+    label: "Price (£)",
+    data: data.history.map((h) => h.price),
+    borderColor: "#3366cc",
+    tension: 0.2,
+  }];
+
+  if (data.predictions.length > 0) {
+    // Pad with nulls so the forecast starts at the last real point
+    const padding = Array(data.history.length - 1).fill(null);
+    const lastPrice = data.history[data.history.length - 1].price;
+
+    datasets.push({
+      label: "Prediction (£)",
+      data: [...padding, lastPrice, ...data.predictions.map((p) => p.price)],
+      borderColor: "#e67e22",
+      borderDash: [6, 6],
+    });
+  }
 
   if (chart) chart.destroy();
 
   chart = new Chart(canvas, {
     type: "line",
-    data: {
-      labels: labels,
-      datasets: [{
-        label: "Price (£)",
-        data: prices,
-        borderColor: "#3366cc",
-        tension: 0.2,
-      }],
-    },
+    data: { labels, datasets },
   });
 }
 

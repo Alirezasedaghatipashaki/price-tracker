@@ -1,3 +1,6 @@
+from pathlib import Path
+
+import joblib
 import numpy as np
 from datetime import datetime
 from sklearn.linear_model import LinearRegression
@@ -6,6 +9,8 @@ from sklearn.metrics import mean_absolute_error
 from app.database import get_connection
 
 TEST_RATIO = 0.2
+MIN_RECORDS = 30
+MODEL_PATH = Path("data/model.pkl")
 
 
 def load_history(product_id: int) -> tuple[np.ndarray, np.ndarray]:
@@ -45,5 +50,38 @@ def train_one(product_id: int) -> None:
           f"{model.predict([[days[-1][0] + 7]])[0]:.2f}")
 
 
+def train_all() -> None:
+    """Train one model per product and save them all to MODEL_PATH."""
+    with get_connection() as conn:
+        rows = conn.execute(
+            "SELECT product_id, MIN(scraped_at) FROM prices "
+            "GROUP BY product_id HAVING COUNT(*) >= ?",
+            (MIN_RECORDS,),
+        ).fetchall()
+
+    models = {}
+    errors = []
+
+    for product_id, first_date in rows:
+        days, prices = load_history(product_id)
+        split = int(len(days) * (1 - TEST_RATIO))
+
+        # Step 1: evaluate on unseen (most recent) data
+        model = LinearRegression().fit(days[:split], prices[:split])
+        errors.append(mean_absolute_error(prices[split:], model.predict(days[split:])))
+
+        # Step 2: retrain on all data for the model we actually use
+        final_model = LinearRegression().fit(days, prices)
+        models[product_id] = {"model": final_model, "first_date": first_date}
+
+    if not models:
+        print("No product has enough history.")
+        return
+
+    joblib.dump(models, MODEL_PATH)
+    print(f"Saved {len(models)} models to {MODEL_PATH}")
+    print(f"Average test MAE = {np.mean(errors):.2f}")
+
+
 if __name__ == "__main__":
-    train_one(5)
+    train_all()
